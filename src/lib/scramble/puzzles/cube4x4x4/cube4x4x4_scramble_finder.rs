@@ -139,9 +139,8 @@ impl Default for Cube4x4x4ScrambleFinder {
         let kpuzzle = cube4x4x4_kpuzzle();
         // TODO: should we reduce the move count here as we've done for phase2? For example, Fw and
         // Bw are redundant, right?
-        let phase1_generator_moves = move_list_from_vec(vec![
-            "Uw", "U", "Lw", "L", "Fw", "F", "Rw", "R", "Bw", "B", "Dw", "D",
-        ]);
+        let phase1_generator_moves =
+            move_list_from_vec(vec!["Uw", "U", "L", "Fw", "F", "Rw", "R", "B", "D"]);
 
         let multi_phase_search = MultiPhaseSearch::try_new(
             kpuzzle.clone(),
