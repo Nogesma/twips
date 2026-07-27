@@ -1,17 +1,17 @@
 [workspace]
 resolver = "2"
-members = ["src/lib", "src/cli", "src/ffi", "src/wasm", "script/cargo-run-bin"]
+members = ["script/cargo-run-bin", "src/cli", "src/ffi", "src/lib", "src/wasm"]
 default-members = ["src/cli"]
 
 [workspace.package]
 version = "0.12.5-dev"
-license = "MPL-2.0"
 edition = "2021"
 repository = "https://github.com/cubing/twips"
+license = "MPL-2.0"
 
 [workspace.dependencies]
 cubing = "0.15.2"
-twips = { version = "0.12.5-dev", path = "./src/lib/" }
+twips = { path = "./src/lib/", version = "0.12.5-dev" }
 
 [workspace.metadata.bin]
 cbindgen = { version = "0.27.0" }
@@ -19,3 +19,9 @@ cargo-binstall = { version = "1.4.4" }
 wasm-pack = { version = "0.15.0" }
 # Doesn't work: https://github.com/bnjbvr/cargo-machete/issues/62
 # cargo-machete = { version = "0.9.1" }
+
+[profile.release]
+opt-level = 3
+strip = true
+lto = "fat"
+codegen-units = 1

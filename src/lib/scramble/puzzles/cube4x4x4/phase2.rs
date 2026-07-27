@@ -185,7 +185,10 @@ pub(crate) fn phase2_search(search_logger: Arc<SearchLogger>) -> Cube4x4x4Phase2
             )
             .unwrap(),
             StoredSearchAdaptations::default(),
-            HashPruneTableSizeBounds::default(),
+            HashPruneTableSizeBounds {
+                max_size: Some(1 << 29),
+                ..Default::default()
+            },
         );
     Cube4x4x4Phase2Search {
         derived_puzzle_search_phase: DerivedPuzzleSearchPhase::new(
