@@ -1,7 +1,7 @@
 // Run using: cargo run --package twips --release --example scramble_all_events
 
-use instant::Instant;
 use twips::scramble::{random_scramble_for_event, Event};
+use web_time::Instant;
 
 pub fn main() {
     for event in [

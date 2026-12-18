@@ -137,7 +137,7 @@ impl GodsAlgorithmSearch {
         let mut current_depth = 0;
         let mut num_patterns_total = 1;
 
-        let start_time = instant::Instant::now();
+        let start_time = web_time::Instant::now();
         while !self.table.completed {
             let last_depth_patterns: BulkQueue<QueueItem> = mem::replace(
                 &mut self.bulk_queues[current_depth],
@@ -243,7 +243,7 @@ impl GodsAlgorithmSearch {
             factor_number(num_patterns_total.try_into().unwrap()),
             if num_patterns_total == 1 { "" } else { "s" },
             max_depth,
-            instant::Instant::now() - start_time
+            web_time::Instant::now() - start_time
         );
     }
 }

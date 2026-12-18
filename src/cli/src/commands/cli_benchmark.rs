@@ -1,11 +1,11 @@
 use cubing::kpuzzle::{KPatternBuffer, KPuzzle, KPuzzleDefinition, KTransformation};
-use instant::Instant;
 use rand::{rng, seq::IndexedRandom};
 use twips::_internal::{
     canonical_fsm::search_generators::{SearchGenerators, SearchGeneratorsConstructorOptions},
     errors::TwipsError,
     read_to_json::read_to_json,
 };
+use web_time::Instant;
 
 use crate::args::BenchmarkArgs;
 

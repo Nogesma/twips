@@ -56,7 +56,7 @@ pub fn cli_search(search_command_args: SearchCommandArgs) -> Result<(), TwipsErr
     }
     eprintln!(
         "// Entire search duration: {:?}",
-        instant::Instant::now() - search_start_time
+        web_time::Instant::now() - search_start_time
     );
     Ok(())
 }

@@ -186,7 +186,7 @@ async fn solve_pattern(
         println!(
             "[Search request #{}] Solution found (in {:?}): {}",
             request_counter,
-            instant::Instant::now() - start_time,
+            web_time::Instant::now() - start_time,
             solution
         );
         // TODO: send multiple solutions via socket
