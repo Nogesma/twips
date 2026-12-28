@@ -15,7 +15,6 @@ use crate::{
                 unenumerated_derived_pattern_puzzle::UnenumeratedDerivedPatternPuzzle,
             },
             filter::filtering_decision::FilteringDecision,
-            hash_prune_table::HashPruneTableSizeBounds,
             iterative_deepening::{
                 iterative_deepening_search::{
                     ImmutableSearchData, ImmutableSearchDataConstructionOptions,
@@ -34,7 +33,10 @@ use crate::{
         orbit_pieces_byte_slice::orbit_pieces_byte_slice,
         parity::{basic_parity, BasicParity},
         puzzles::{
-            cube4x4x4::wings::{NUM_WINGS, POSITION_IS_PRIMARY, WING_TO_PRIMARY_WING_IN_DEDGE},
+            cube4x4x4::{
+                phase2_prune_table::Phase2PruneTable,
+                wings::{NUM_WINGS, POSITION_IS_PRIMARY, WING_TO_PRIMARY_WING_IN_DEDGE},
+            },
             definitions::{cube4x4x4_kpuzzle, cube4x4x4_phase2_search_kpuzzle},
         },
         scramble_search::move_list_from_vec,
@@ -172,24 +174,25 @@ pub(crate) fn phase2_search(search_logger: Arc<SearchLogger>) -> Cube4x4x4Phase2
     check_target_pattern_consistency_single_iter::<KPuzzle>(&mut phase2_target_patterns.iter())
         .unwrap();
 
-    let phase2_iterative_deepening_search =
-        IterativeDeepeningSearch::<Cube4x4x4Phase2Puzzle>::new_with_hash_prune_table(
-            ImmutableSearchData::try_from_common_options_with_auto_search_generators(
-                cube4x4x4_phase2_puzzle.clone(),
-                phase2_generator_moves,
-                phase2_target_patterns.to_vec(),
-                ImmutableSearchDataConstructionOptions {
-                    search_logger,
-                    ..Default::default()
-                },
-            )
-            .unwrap(),
-            StoredSearchAdaptations::default(),
-            HashPruneTableSizeBounds {
-                max_size: Some(1 << 29),
+    let data = Arc::new(
+        ImmutableSearchData::try_from_common_options_with_auto_search_generators(
+            cube4x4x4_phase2_puzzle.clone(),
+            phase2_generator_moves,
+            phase2_target_patterns.to_vec(),
+            ImmutableSearchDataConstructionOptions {
+                search_logger,
                 ..Default::default()
             },
-        );
+        )
+        .unwrap(),
+    );
+    let prune_table = Box::new(Phase2PruneTable::new(&data));
+    let phase2_iterative_deepening_search = IterativeDeepeningSearch::<Cube4x4x4Phase2Puzzle>::new(
+        data,
+        StoredSearchAdaptations::default(),
+        prune_table,
+    );
+
     Cube4x4x4Phase2Search {
         derived_puzzle_search_phase: DerivedPuzzleSearchPhase::new(
             phase2_name,

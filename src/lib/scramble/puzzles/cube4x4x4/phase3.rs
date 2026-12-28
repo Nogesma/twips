@@ -443,6 +443,12 @@ impl Default for Cube4x4x4Phase3Search {
                     ..Default::default()
                 },
             );
+
+        phase3_iterative_deepening_search
+            .prune_table
+            .borrow_mut()
+            .extend_for_search_depth(Depth(16), 1 << 28);
+
         let derived_puzzle_search_phase =
             DerivedPuzzleSearchPhase::<KPuzzle, Cube4x4x4Phase3Puzzle>::new(
                 "4×4×4 reduction with parity avoidance".to_owned(),

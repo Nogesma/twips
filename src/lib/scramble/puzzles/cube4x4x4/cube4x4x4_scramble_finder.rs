@@ -9,6 +9,7 @@ use crate::_internal::search::search_logger::{SearchLogger, VerbosityLevel};
 use crate::experimental_lib_api::{
     KPuzzleSimpleMaskPhase, MultiPhaseSearch, MultiPhaseSearchOptions,
 };
+use crate::scramble::collapse::collapse_same_axis_moves;
 use crate::scramble::get_kpuzzle::GetKPuzzle;
 use crate::scramble::puzzles::canonicalizing_solved_kpattern_depth_filter::{
     CanonicalizingSolvedKPatternDepthFilter,
@@ -22,7 +23,6 @@ use crate::scramble::scramble_finder::scramble_finder::ScrambleFinder;
 use crate::{_internal::errors::SearchError, scramble::scramble_search::move_list_from_vec};
 
 use crate::scramble::{
-    collapse::collapse_adjacent_moves,
     randomize::{randomize_orbit, OrbitOrientationConstraint, OrbitRandomizationConstraints},
     scramble_finder::solving_based_scramble_finder::{
         NoScrambleOptions, SolvingBasedScrambleFinder,
@@ -130,7 +130,7 @@ impl SolvingBasedScrambleFinder for Cube4x4x4ScrambleFinder {
     }
 
     fn collapse_inverted_alg(&mut self, alg: Alg) -> Alg {
-        collapse_adjacent_moves(alg, 4, -1)
+        collapse_same_axis_moves(alg, 4, -1)
     }
 }
 
@@ -161,7 +161,7 @@ impl Default for Cube4x4x4ScrambleFinder {
             MultiPhaseSearchOptions {
                 // TODO: change the verbosity once 4×4×4 scrambles are much faster.
                 search_logger: SearchLogger {
-                    verbosity: VerbosityLevel::Info,
+                    verbosity: VerbosityLevel::Warning,
                 },
                 include_pause_between_phases: false,
             },

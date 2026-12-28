@@ -282,7 +282,7 @@ impl Default for TwoPhase3x3x3ScrambleFinder {
                 vec![cube3x3x3_orientation_canonicalization_kpattern().clone()],
                 ImmutableSearchDataConstructionOptions {
                     search_logger: SearchLogger {
-                        verbosity: VerbosityLevel::Info,
+                        verbosity: VerbosityLevel::Warning,
                     }
                     .into(),
                     ..Default::default()
@@ -301,7 +301,7 @@ impl Default for TwoPhase3x3x3ScrambleFinder {
                 vec![phase1_target_pattern.clone()],
                 ImmutableSearchDataConstructionOptions {
                     search_logger: SearchLogger {
-                        verbosity: VerbosityLevel::Info,
+                        verbosity: VerbosityLevel::Warning,
                     }
                     .into(),
                     ..Default::default()

@@ -40,6 +40,7 @@ struct HashPruneTableMutableData<TPuzzle: SemiGroupActionPuzzle + HashablePatter
     prune_table_size: usize,       // power of 2
     prune_table_index_mask: usize, // prune_table_size - 1
     current_pruning_depth: PruneTableEntryType,
+    generating_depth: PruneTableEntryType,
     pattern_hash_to_depth: Vec<PruneTableEntryType>,
     recursive_work_tracker: RecursiveWorkTracker,
     search_logger: Arc<SearchLogger>,
@@ -97,7 +98,7 @@ impl<TPuzzle: SemiGroupActionPuzzle + HashablePatternPuzzle> HashPruneTable<TPuz
     ) {
         mutable_data.recursive_work_tracker.record_recursive_call();
         if remaining_depth == DepthU8(0) {
-            mutable_data.set_if_uninitialized(current_pattern, remaining_depth);
+            mutable_data.set_if_uninitialized(current_pattern, mutable_data.generating_depth);
             return;
         }
         for (move_class_index, move_transformation_multiples) in immutable_data
@@ -184,6 +185,7 @@ impl<TPuzzle: SemiGroupActionPuzzle + HashablePatternPuzzle> HashPruneTable<TPuz
                 prune_table_size: min_size,
                 prune_table_index_mask: min_size - 1,
                 current_pruning_depth: DepthU8(0),
+                generating_depth: DepthU8(0),
                 pattern_hash_to_depth: vec![DepthU8(0); min_size],
                 recursive_work_tracker: RecursiveWorkTracker::new(
                     "Prune table".to_owned(),
@@ -256,9 +258,14 @@ impl<TPuzzle: SemiGroupActionPuzzle + HashablePatternPuzzle> PruneTable<TPuzzle>
         }
 
         self.mutable.population = 0;
+        // Solved states are at distance 0.
+        for target in &self.immutable.immutable_search_data.target_patterns {
+            self.mutable.set_if_uninitialized(target, DepthU8(0));
+        }
 
         for depth_as_u8 in (*self.mutable.current_pruning_depth + 1)..(*new_pruning_depth + 1) {
             let depth = DepthU8(depth_as_u8);
+            self.mutable.generating_depth = depth;
             self.mutable
                 .recursive_work_tracker
                 .start_depth(Depth(*depth as usize), None);

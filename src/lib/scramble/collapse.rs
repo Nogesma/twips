@@ -88,6 +88,68 @@ pub fn collapse_adjacent_moves(alg: Alg, mod_n: i32, mod_offset: i32) -> Alg {
     Alg { nodes }
 }
 
+fn axis(r#move: &Move) -> u8 {
+    match r#move.quantum.family.chars().next() {
+        Some('R' | 'L') => 0,
+        Some('U' | 'D') => 1,
+        Some('F' | 'B') => 2,
+        _ => panic!("expected a face or wide move"),
+    }
+}
+
+/// Like `collapse_adjacent_moves`, but also merges across commuting moves.
+pub fn collapse_same_axis_moves(alg: Alg, mod_n: i32, mod_offset: i32) -> Alg {
+    let mut nodes = Vec::<AlgNode>::new();
+    for node in alg.nodes {
+        let AlgNode::MoveNode(mut new_move) = node else {
+            nodes.push(node);
+            continue;
+        };
+        let same = nodes
+            .iter()
+            .enumerate()
+            .rev()
+            .map_while(|(i, n)| match n {
+                AlgNode::MoveNode(m) if axis(m) == axis(&new_move) => Some((i, m)),
+                _ => None,
+            })
+            .find(|(_, m)| m.quantum == new_move.quantum)
+            .map(|(i, m)| (i, m.amount));
+
+        if let Some((i, amount)) = same {
+            new_move.amount += amount;
+            match mod_move(new_move, mod_n, mod_offset) {
+                Some(merged) => nodes[i] = merged.into(),
+                None => {
+                    nodes.remove(i);
+                }
+            }
+        } else if let Some(new_move) = mod_move(new_move, mod_n, mod_offset) {
+            nodes.push(new_move.into());
+        }
+    }
+    Alg { nodes }
+}
+
+#[test]
+fn collapse_same_axis_test() {
+    use cubing::alg::parse_alg;
+
+    for (input, expected) in [
+        ("R L R2", "R' L"),
+        ("U R L R' U", "U L U"),
+        ("U R R' U", "U2"),
+        ("Rw R Rw", "Rw2 R"),
+    ] {
+        let alg = input.parse::<Alg>().unwrap();
+        assert_eq!(
+            collapse_same_axis_moves(alg, 4, -1),
+            expected.parse::<Alg>().unwrap()
+        );
+    }
+    let _ = parse_alg!("");
+}
+
 #[test]
 fn collapse_test() {
     use cubing::alg::parse_alg;
