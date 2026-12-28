@@ -118,13 +118,13 @@ impl RandomMoveScrambleFinder for ClockScrambleFinder {
         ];
 
         let front_moves = [
-            back_moves.clone(),
             vec![
                 parse_move!("UR_PLUS_").quantum.to_owned(),
                 parse_move!("DR_PLUS_").quantum.to_owned(),
                 parse_move!("DL_PLUS_").quantum.to_owned(),
                 parse_move!("UL_PLUS_").quantum.to_owned(),
             ],
+            back_moves.clone(),
         ]
         .concat();
 

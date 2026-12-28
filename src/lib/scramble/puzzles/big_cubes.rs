@@ -75,6 +75,13 @@ impl BigCubeScrambleInfo {
         let mut output = vec![];
         for family_face in ["U", "L", "F", "R", "B", "D"] {
             for inner_slice in 1..=(self.size) / 2 {
+                // On even cubes, a half-width L/D/B move is R/U/F plus a rotation.
+                if self.size.is_multiple_of(2)
+                    && inner_slice == self.size / 2
+                    && matches!(family_face, "L" | "D" | "B")
+                {
+                    continue;
+                }
                 output.push(face_or_wide_move(inner_slice, family_face, 1));
             }
         }

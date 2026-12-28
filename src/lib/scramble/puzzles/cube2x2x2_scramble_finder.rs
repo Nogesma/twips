@@ -68,21 +68,23 @@ impl Default for Cube2x2x2ScrambleFinder {
         )
         .unwrap();
 
+        let targets: Vec<KPattern> = ["", "x", "x2", "x'", "y x", "y' x"]
+            .iter()
+            .flat_map(|top| {
+                ["", "y", "y2", "y'"].map(|spin| {
+                    let alg: Alg = format!("{top} {spin}").parse().unwrap();
+                    kpuzzle.default_pattern().apply_alg(&alg).unwrap()
+                })
+            })
+            .collect();
+
         #[allow(non_snake_case)] // Move meanings are case sensitive.
         let search = <FilteredSearch>::new(IterativeDeepeningSearch::new_with_hash_prune_table(
             ImmutableSearchData::try_from_common_options_with_auto_search_generators(
                 kpuzzle.clone(),
-                move_list_from_vec(vec!["U", "L", "F", "R"]),
-                vec![kpuzzle.default_pattern()],
-                ImmutableSearchDataConstructionOptions {
-                    canonical_fsm_construction_options: CanonicalFSMConstructionOptions {
-                        forbid_adjacent_moves_by_quantums: vec![HashSet::from([
-                            QuantumMove::new("L", None),
-                            QuantumMove::new("R", None),
-                        ])],
-                    },
-                    ..Default::default()
-                },
+                move_list_from_vec(vec!["U", "F", "R"]),
+                targets,
+                Default::default(),
             )
             .unwrap(),
             StoredSearchAdaptations::default(),
