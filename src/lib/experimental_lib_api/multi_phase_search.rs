@@ -83,18 +83,9 @@ impl<TPuzzle: SemiGroupActionPuzzle> MultiPhaseSearch<TPuzzle> {
                 phase_search_pattern
             ));
 
-            let start = std::time::Instant::now();
-
             let mut phase_solutions = phase.solutions(&phase_search_pattern)?;
 
-            let next = phase_solutions.next();
-            eprintln!(
-                "[timing] {}: {:?}, found={}",
-                phase.phase_name(),
-                start.elapsed(),
-                next.is_some()
-            );
-            let Some(phase_solution) = next else {
+            let Some(phase_solution) = phase_solutions.next() else {
                 self.options.search_logger.write_info(&format!(
                               "Could not find solutions for phase: {}. Trying the next solution from previous phase.",
                              phase.phase_name()

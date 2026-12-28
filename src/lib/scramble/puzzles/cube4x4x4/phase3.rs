@@ -431,7 +431,7 @@ impl Default for Cube4x4x4Phase3Search {
                     vec![cube4x4x4_phase3_search_kpuzzle().default_pattern()],
                     ImmutableSearchDataConstructionOptions {
                         search_logger: Arc::new(SearchLogger {
-                            verbosity: VerbosityLevel::Info,
+                            verbosity: VerbosityLevel::Warning,
                         }),
                         ..Default::default()
                     },

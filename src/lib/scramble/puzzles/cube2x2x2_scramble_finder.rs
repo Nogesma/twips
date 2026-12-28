@@ -1,7 +1,5 @@
-use std::collections::HashSet;
-
 use cubing::{
-    alg::{Alg, QuantumMove},
+    alg::Alg,
     kpuzzle::{KPattern, KPuzzle},
     puzzles::cube2x2x2_kpuzzle,
 };
@@ -9,16 +7,12 @@ use rand::Rng;
 
 use crate::{
     _internal::{
-        canonical_fsm::canonical_fsm::CanonicalFSMConstructionOptions,
         errors::SearchError,
         search::{
             filter::filtering_decision::FilteringDecision,
             hash_prune_table::HashPruneTableSizeBounds,
             iterative_deepening::{
-                iterative_deepening_search::{
-                    ImmutableSearchData, ImmutableSearchDataConstructionOptions,
-                    IterativeDeepeningSearch,
-                },
+                iterative_deepening_search::{ImmutableSearchData, IterativeDeepeningSearch},
                 search_adaptations::StoredSearchAdaptations,
             },
             move_count::MoveCount,
