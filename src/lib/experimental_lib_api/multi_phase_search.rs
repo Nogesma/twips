@@ -83,9 +83,19 @@ impl<TPuzzle: SemiGroupActionPuzzle> MultiPhaseSearch<TPuzzle> {
                 phase_search_pattern
             ));
 
+            let start = std::time::Instant::now();
             let mut phase_solutions = phase.solutions(&phase_search_pattern)?;
 
-            let Some(phase_solution) = phase_solutions.next() else {
+            let next = phase_solutions.next();
+            eprintln!(
+                "[timing] {}: {:?}, found={}",
+                phase.phase_name(),
+                start.elapsed(),
+                next.is_some()
+            );
+
+            let Some(phase_solution) = next else {
+                // let Some(phase_solution) = phase_solutions.next() else {
                 self.options.search_logger.write_info(&format!(
                               "Could not find solutions for phase: {}. Trying the next solution from previous phase.",
                              phase.phase_name()
@@ -94,9 +104,18 @@ impl<TPuzzle: SemiGroupActionPuzzle> MultiPhaseSearch<TPuzzle> {
                 // Roll back the state to the previous phase, and try the next solution found
                 let mut prev_phase_next_solution = None;
                 while idx > 0 && prev_phase_next_solution.is_none() {
+                    let start = std::time::Instant::now();
                     prev_phase_next_solution = phases_solutions_iter[idx - 1]
                         .as_mut()
                         .and_then(|v| v.next());
+                    eprintln!(
+                        "[timing] retry {}: {:?}",
+                        self.phases[idx - 1].phase_name(),
+                        start.elapsed()
+                    );
+                    // prev_phase_next_solution = phases_solutions_iter[idx - 1]
+                    // .as_mut()
+                    // .and_then(|v| v.next());
                     phases_current_solutions[idx - 1] = prev_phase_next_solution.clone();
 
                     phases_current_solutions[idx] = None;

@@ -1,39 +1,23 @@
-use std::sync::Arc;
-
 use cubing::{
     alg::Alg,
-    kpuzzle::{KPattern, KPuzzle, KTransformation, OrientationWithMod},
+    kpuzzle::{KPattern, KPuzzle, OrientationWithMod},
 };
 
 use crate::{
     _internal::{
         errors::SearchError,
-        puzzle_traits::puzzle_traits::{HashablePatternPuzzle, SemiGroupActionPuzzle},
-        search::{
-            coordinates::{
-                masked_kpuzzle_deriver::MaskedKPuzzleDeriver,
-                pattern_deriver::{DerivedPuzzle, PatternDeriver},
-                unenumerated_derived_pattern_puzzle::UnenumeratedDerivedPatternPuzzle,
-            },
-            hash_prune_table::HashPruneTableSizeBounds,
-            iterative_deepening::{
-                individual_search::IndividualSearchOptions,
-                iterative_deepening_search::{
-                    ImmutableSearchData, ImmutableSearchDataConstructionOptions,
-                    IterativeDeepeningSearch,
-                },
-            },
-            prune_table_trait::Depth,
-            search_logger::{SearchLogger, VerbosityLevel},
+        search::coordinates::{
+            masked_kpuzzle_deriver::MaskedKPuzzleDeriver, pattern_deriver::PatternDeriver,
         },
     },
-    experimental_lib_api::{derived_puzzle_search_phase::DerivedPuzzleSearchPhase, SearchPhase},
+    experimental_lib_api::SearchPhase,
     scramble::{
         orbit_pieces_byte_slice::orbit_pieces_byte_slice,
         parity::basic_parity,
         puzzles::{
             cube4x4x4::{
                 phase2::transfer_orbit,
+                phase3_fast::{MoveDef, Phase3Solver},
                 wings::{
                     NUM_WINGS, POSITION_IS_PRIMARY, WING_TO_PARTNER_WING,
                     WING_TO_PRIMARY_WING_IN_DEDGE,
@@ -41,7 +25,6 @@ use crate::{
             },
             definitions::{cube4x4x4_kpuzzle, cube4x4x4_phase3_search_kpuzzle},
         },
-        scramble_search::move_list_from_vec,
     },
 };
 
@@ -136,70 +119,6 @@ impl Default for Cube4x4x4Phase3PatternDeriver {
             masked_kpuzzle_deriver,
             phase3_kpuzzle: cube4x4x4_phase3_search_kpuzzle().clone(),
         }
-    }
-}
-
-#[derive(Clone, Debug)]
-pub(crate) struct Cube4x4x4Phase3Puzzle {
-    // TODO: remove one level of indirection here?
-    internal_derived_puzzle:
-        UnenumeratedDerivedPatternPuzzle<KPuzzle, KPuzzle, Cube4x4x4Phase3PatternDeriver>,
-}
-
-impl SemiGroupActionPuzzle for Cube4x4x4Phase3Puzzle {
-    type Pattern = KPattern;
-    type Transformation = KTransformation;
-
-    fn move_order(
-        &self,
-        r#move: &cubing::alg::Move,
-    ) -> Result<crate::_internal::search::move_count::MoveCount, cubing::kpuzzle::InvalidAlgError>
-    {
-        self.internal_derived_puzzle.move_order(r#move)
-    }
-
-    fn puzzle_transformation_from_move(
-        &self,
-        r#move: &cubing::alg::Move,
-    ) -> Result<Self::Transformation, cubing::kpuzzle::InvalidAlgError> {
-        self.internal_derived_puzzle
-            .puzzle_transformation_from_move(r#move)
-    }
-
-    fn do_moves_commute(
-        &self,
-        move1: &cubing::alg::Move,
-        move2: &cubing::alg::Move,
-    ) -> Result<bool, cubing::kpuzzle::InvalidAlgError> {
-        self.internal_derived_puzzle.do_moves_commute(move1, move2)
-    }
-
-    fn pattern_apply_transformation(
-        &self,
-        pattern: &Self::Pattern,
-        transformation_to_apply: &Self::Transformation,
-    ) -> Option<Self::Pattern> {
-        let mut pattern = self
-            .internal_derived_puzzle
-            .pattern_apply_transformation(pattern, transformation_to_apply)?;
-        canonicalize_wings(&mut pattern);
-        Some(pattern)
-    }
-
-    fn pattern_apply_transformation_into(
-        &self,
-        pattern: &Self::Pattern,
-        transformation_to_apply: &Self::Transformation,
-        into_pattern: &mut Self::Pattern,
-    ) -> bool {
-        if !self
-            .internal_derived_puzzle
-            .pattern_apply_transformation_into(pattern, transformation_to_apply, into_pattern)
-        {
-            return false;
-        }
-        canonicalize_wings(into_pattern);
-        true
     }
 }
 
@@ -367,114 +286,144 @@ fn canonicalize_wings(pattern: &mut KPattern) {
     // }
 }
 
-impl HashablePatternPuzzle for Cube4x4x4Phase3Puzzle {
-    fn pattern_hash_u64(&self, pattern: &Self::Pattern) -> u64 {
-        self.internal_derived_puzzle
-            .derived_puzzle
-            .pattern_hash_u64(pattern)
-    }
+const MOVES: [(&str, u8, u8); 17] = [
+    // (move, class, axis)
+    ("Uw2", 0, 0),
+    ("U", 1, 0),
+    ("U2", 1, 0),
+    ("U'", 1, 0),
+    ("D", 2, 0),
+    ("D2", 2, 0),
+    ("D'", 2, 0),
+    ("L", 3, 1),
+    ("L2", 3, 1),
+    ("L'", 3, 1),
+    ("R", 4, 1),
+    ("R2", 4, 1),
+    ("R'", 4, 1),
+    ("Rw2", 5, 1),
+    ("Fw2", 6, 2),
+    ("F2", 7, 2),
+    ("B2", 8, 2),
+];
+
+/// (wing dedge ids, center colors, parity)
+fn coords(pattern: &KPattern) -> ([u8; 24], [u8; 24], u8) {
+    let orbits = &pattern.kpuzzle().data.ordered_orbit_info;
+    let wings = std::array::from_fn(|i| {
+        let piece = pattern.get_piece(&orbits[0], i as u8);
+        piece.min(WING_TO_PARTNER_WING[piece as usize])
+    });
+    let centers = std::array::from_fn(|i| pattern.get_piece(&orbits[1], i as u8));
+    let parity = pattern.get_orientation_with_mod(&orbits[2], 0).orientation;
+    (wings, centers, parity)
 }
 
-impl Default for Cube4x4x4Phase3Puzzle {
-    fn default() -> Self {
-        let derived_puzzle = UnenumeratedDerivedPatternPuzzle::<
-            KPuzzle,
-            KPuzzle,
-            Cube4x4x4Phase3PatternDeriver,
-        >::new(
-            cube4x4x4_kpuzzle().clone(),
-            cube4x4x4_phase3_search_kpuzzle().clone(),
-            Cube4x4x4Phase3PatternDeriver::default(),
-        );
-        Self {
-            internal_derived_puzzle: derived_puzzle,
-        }
+fn move_def(name: &str, class: u8, axis: u8) -> MoveDef {
+    let kpuzzle = cube4x4x4_phase3_search_kpuzzle();
+    let orbits = &kpuzzle.data.ordered_orbit_info;
+    // Label every position, so the move reveals its permutation.
+    let mut labelled = kpuzzle.default_pattern();
+    for i in 0..24 {
+        labelled.set_piece(&orbits[0], i, i);
+        labelled.set_piece(&orbits[1], i, i);
+    }
+    let moved = labelled.apply_alg(&name.parse::<Alg>().unwrap()).unwrap();
+    MoveDef {
+        wing_src: std::array::from_fn(|i| moved.get_piece(&orbits[0], i as u8)),
+        center_src: std::array::from_fn(|i| moved.get_piece(&orbits[1], i as u8)),
+        flips_parity: moved.get_orientation_with_mod(&orbits[2], 0).orientation != 0,
+        class,
+        axis,
     }
 }
-
-impl PatternDeriver for Cube4x4x4Phase3Puzzle {
-    type DerivedPattern = KPattern;
-
-    fn derive_pattern(
-        &self,
-        source_puzzle_pattern: &<KPuzzle as SemiGroupActionPuzzle>::Pattern,
-    ) -> Option<Self::DerivedPattern> {
-        self.internal_derived_puzzle
-            .derive_pattern(source_puzzle_pattern)
-    }
-}
-
-impl DerivedPuzzle<KPuzzle> for Cube4x4x4Phase3Puzzle {}
 
 pub(crate) struct Cube4x4x4Phase3Search {
-    derived_puzzle_search_phase: DerivedPuzzleSearchPhase<KPuzzle, Cube4x4x4Phase3Puzzle>,
+    deriver: Cube4x4x4Phase3PatternDeriver,
+    solver: Phase3Solver,
+}
+
+impl Cube4x4x4Phase3Search {
+    fn with_table(table_depth: u8, table_log2: u32) -> Self {
+        let defs = MOVES.map(|(name, class, axis)| move_def(name, class, axis));
+        let (wings, centers, _) = coords(&cube4x4x4_phase3_search_kpuzzle().default_pattern());
+        Self {
+            deriver: Default::default(),
+            solver: Phase3Solver::new(&defs, &wings, &centers, table_depth, table_log2),
+        }
+    }
 }
 
 impl Default for Cube4x4x4Phase3Search {
     fn default() -> Self {
-        let phase3_generator_moves = move_list_from_vec(vec![
-            "Uw2", "U", // U
-            "L", // L
-            "Fw2", "F2", // F
-            "Rw2", "R",  // R
-            "B2", // B
-            "D",  // D
-        ]);
-
-        let cube4x4x4_phase3_puzzle = Cube4x4x4Phase3Puzzle::default();
-
-        let phase3_iterative_deepening_search =
-            IterativeDeepeningSearch::<Cube4x4x4Phase3Puzzle>::new_with_hash_prune_table(
-                ImmutableSearchData::try_from_common_options_with_auto_search_generators(
-                    cube4x4x4_phase3_puzzle.clone(),
-                    phase3_generator_moves,
-                    vec![cube4x4x4_phase3_search_kpuzzle().default_pattern()],
-                    ImmutableSearchDataConstructionOptions {
-                        search_logger: Arc::new(SearchLogger {
-                            verbosity: VerbosityLevel::Warning,
-                        }),
-                        ..Default::default()
-                    },
-                )
-                .unwrap(),
-                Default::default(),
-                HashPruneTableSizeBounds {
-                    max_size: Some(1 << 28),
-                    ..Default::default()
-                },
-            );
-
-        phase3_iterative_deepening_search
-            .prune_table
-            .borrow_mut()
-            .extend_for_search_depth(Depth(16), 1 << 28);
-
-        let derived_puzzle_search_phase =
-            DerivedPuzzleSearchPhase::<KPuzzle, Cube4x4x4Phase3Puzzle>::new(
-                "4×4×4 reduction with parity avoidance".to_owned(),
-                cube4x4x4_phase3_puzzle,
-                phase3_iterative_deepening_search,
-                IndividualSearchOptions {
-                    max_depth_exclusive: Some(Depth(15)),
-                    ..Default::default()
-                },
-            );
-        Self {
-            derived_puzzle_search_phase,
-        }
+        Self::with_table(8, 28)
     }
 }
 
 impl SearchPhase<KPuzzle> for Cube4x4x4Phase3Search {
     fn phase_name(&self) -> &str {
-        self.derived_puzzle_search_phase.phase_name()
+        "4×4×4 reduction with parity avoidance"
     }
 
     fn solutions(
         &self,
         phase_search_pattern: &KPattern,
     ) -> Result<Box<dyn Iterator<Item = Alg> + '_>, SearchError> {
-        self.derived_puzzle_search_phase
-            .solutions(phase_search_pattern)
+        let pattern = self
+            .deriver
+            .derive_pattern(phase_search_pattern)
+            .expect("phase 2 should leave a valid phase 3 pattern");
+        let (wings, centers, parity) = coords(&pattern);
+        let solution = self.solver.solve(&wings, &centers, parity, 14).map(|path| {
+            let names: Vec<_> = path.iter().map(|&i| MOVES[i].0).collect();
+            names.join(" ").parse::<Alg>().unwrap()
+        });
+        Ok(Box::new(solution.into_iter()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn solutions_solve_phase3() {
+        let search = Cube4x4x4Phase3Search::with_table(6, 22);
+        let solved = coords(&cube4x4x4_phase3_search_kpuzzle().default_pattern());
+
+        // Fixed seed, so failures are reproducible.
+        let mut seed = 0x1234_5678_9abc_def1_u64;
+        let mut random_move = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            MOVES[(seed % MOVES.len() as u64) as usize].0
+        };
+
+        for case in 0..100 {
+            let length = 1 + case % 10;
+            let scramble = (0..length)
+                .map(|_| random_move())
+                .collect::<Vec<_>>()
+                .join(" ");
+            let pattern = cube4x4x4_kpuzzle()
+                .default_pattern()
+                .apply_alg(&scramble.parse::<Alg>().unwrap())
+                .unwrap();
+
+            let solution = search
+                .solutions(&pattern)
+                .unwrap()
+                .next()
+                .unwrap_or_else(|| panic!("no solution for {scramble}"));
+
+            let result = pattern.apply_alg(&solution).unwrap();
+            let derived = search.deriver.derive_pattern(&result).unwrap();
+            assert_eq!(
+                coords(&derived),
+                solved,
+                "scramble: {scramble}, solution: {solution}"
+            );
+        }
     }
 }

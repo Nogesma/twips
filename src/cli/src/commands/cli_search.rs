@@ -8,7 +8,7 @@ use twips::{
 use crate::args::SearchCommandArgs;
 
 pub fn cli_search(search_command_args: SearchCommandArgs) -> Result<(), TwipsError> {
-    let search_start_time: std::time::Instant = instant::Instant::now();
+    let search_start_time: std::time::Instant = web_time::Instant::now();
     let kpuzzle: KPuzzleSource = search_command_args.def_args.def_args.into();
     let kpuzzle = kpuzzle.kpuzzle()?;
 

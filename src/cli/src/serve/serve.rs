@@ -51,7 +51,7 @@ async fn solve_pattern(
     request_counter: usize,
 ) -> Response {
     println!("[Search request #{}] Starting search…", request_counter);
-    let start_time = instant::Instant::now();
+    let start_time = web_time::Instant::now();
     // TODO: use the client args
     let args_for_individual_search = ServeArgsForIndividualSearch {
         commandline_args: &serve_command_args,

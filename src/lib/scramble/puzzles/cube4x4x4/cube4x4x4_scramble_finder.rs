@@ -258,4 +258,58 @@ mod tests {
             .is_reject());
         Ok(())
     }
+
+    #[test]
+    fn scrambles_reach_their_random_state_4x4x4() {
+        use crate::scramble::scramble_finder::solving_based_scramble_finder::SolvingBasedScrambleFinder;
+        use cubing::kpuzzle::KPattern;
+        use rand::{rngs::StdRng, SeedableRng};
+
+        // What is visible on the cube. Centers of the same color are interchangeable.
+        fn stickers(pattern: &KPattern) -> Vec<(u8, u8)> {
+            let orbits = &pattern.kpuzzle().data.ordered_orbit_info;
+            let mut out = Vec::new();
+            // Corners, then wings.
+            for orbit in &orbits[0..2] {
+                for i in 0..orbit.num_pieces {
+                    let orientation = pattern.get_orientation_with_mod(orbit, i).orientation;
+                    out.push((pattern.get_piece(orbit, i), orientation));
+                }
+            }
+            // Centers.
+            for i in 0..orbits[2].num_pieces {
+                out.push((pattern.get_piece(&orbits[2], i) / 4, 0));
+            }
+            out
+        }
+
+        // All 24 orientations of the solved cube.
+        let rotated: Vec<KPattern> = ["", "x", "x2", "x'", "z", "z'"]
+            .iter()
+            .flat_map(|top| {
+                ["", "y", "y2", "y'"].map(|spin| {
+                    let alg: Alg = format!("{top} {spin}").parse().unwrap();
+                    cube4x4x4_kpuzzle()
+                        .default_pattern()
+                        .apply_alg(&alg)
+                        .unwrap()
+                })
+            })
+            .collect();
+
+        let mut finder = Cube4x4x4ScrambleFinder::default();
+        for seed in 0..20 {
+            let pattern = finder
+                .derive_fair_unfiltered_pattern(&Default::default(), StdRng::seed_from_u64(seed));
+            let solution = finder.solve_pattern(&pattern, &Default::default()).unwrap();
+            let scramble = finder.collapse_inverted_alg(solution.invert());
+
+            // The solution may leave the cube rotated, so the scramble may start
+            // from any orientation.
+            let reached = rotated
+                .iter()
+                .any(|start| stickers(&start.apply_alg(&scramble).unwrap()) == stickers(&pattern));
+            assert!(reached, "seed {seed}: {scramble}");
+        }
+    }
 }
