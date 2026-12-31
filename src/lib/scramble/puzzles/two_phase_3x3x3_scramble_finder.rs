@@ -27,7 +27,7 @@ use crate::{
         },
     },
     scramble::{
-        collapse::collapse_adjacent_moves,
+        collapse::collapse_same_axis_moves,
         get_kpuzzle::GetKPuzzle,
         parity::{basic_parity, BasicParity},
         randomize::{
@@ -252,7 +252,7 @@ impl SolvingBasedScrambleFinder for TwoPhase3x3x3ScrambleFinder {
     }
 
     fn collapse_inverted_alg(&mut self, alg: Alg) -> Alg {
-        collapse_adjacent_moves(alg, 4, -1)
+        collapse_same_axis_moves(alg, 4, -1)
     }
 }
 
